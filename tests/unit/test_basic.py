@@ -520,18 +520,26 @@ def test_build_caption_hides_unknown_album_and_date():
     assert "Release date:" not in caption
 
 
-def test_build_caption_adds_subtle_sender_footer():
+def test_build_caption_escapes_text_for_telegram_html():
     caption = build_caption(
-        "Artist",
-        "Track",
-        "Album",
-        "01.01.2024",
-        "Label",
+        "Artist <Live>",
+        "Track & Remix",
+        "Album > EP",
+        "01.01.2024 & 2025",
+        "Label </b>",
         "spotify",
-        sender_display="@user_name",
+        sender_display="@user_name <3",
     )
 
-    assert caption.endswith("_from @user\\_name_")
+    assert caption.splitlines() == [
+        "<code>Artist &lt;Live&gt; — Track &amp; Remix</code>",
+        "<b>Album &gt; EP</b>",
+        "",
+        "Release date: 01.01.2024 &amp; 2025",
+        "Label: Label &lt;/b&gt;",
+        "",
+        "<i>from @user_name &lt;3</i>",
+    ]
 
 
 def test_build_inline_description_hides_unknown_album():
@@ -589,10 +597,44 @@ def test_build_inline_track_result_passes_sender_to_message_text():
         release_date="2022",
         source="spotify",
         source_url="https://open.spotify.com/track/example",
-        sender_display="Alex",
+        sender_display="@alex_music",
     )
 
-    assert "_from Alex_" in result.input_message_content.message_text
+    assert result.input_message_content.parse_mode == "HTML"
+    assert result.input_message_content.message_text.endswith("<i>from @alex_music</i>")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("with_photo", [True, False])
+async def test_process_music_message_sends_html_for_both_senders(with_photo, monkeypatch):
+    url = "https://open.spotify.com/track/example"
+    image_url = "https://example.com/image.jpg" if with_photo else None
+    payload = {
+        "artist": "GHEIST",
+        "track": "Warriors",
+        "album": "Warriors",
+        "image": image_url,
+        "label": "Embassy One",
+        "release_date": "27.11.2026",
+        "source": "spotify",
+        "source_url": url,
+    }
+    chat = type("Chat", (), {"id": 123, "type": "group"})()
+    monkeypatch.setattr("app.telegram_app.AUTO_DELETE_DELAY", 0)
+
+    with patch("app.telegram_app.parse_music_url", return_value=payload) as parse_url, \
+            patch("app.telegram_app.bot.send_photo", new_callable=AsyncMock) as send_photo, \
+            patch("app.telegram_app.bot.send_message", new_callable=AsyncMock) as send_message:
+        send = send_photo if with_photo else send_message
+        text_field = "caption" if with_photo else "text"
+        for username in ("testuser", "test_usr"):
+            user = type("User", (), {"username": username})()
+            message = type("Message", (), {"text": url, "chat": chat, "from_user": user})()
+            await process_music_message(message)
+            parse_url.assert_awaited_with(url)
+            assert send.call_args.kwargs["parse_mode"] == "HTML"
+            assert send.call_args.kwargs[text_field].endswith(f"<i>from @{username}</i>")
+        assert send.await_count == 2
 
 
 def test_get_sender_display_prefers_username():
