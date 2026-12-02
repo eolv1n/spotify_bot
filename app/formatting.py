@@ -1,5 +1,6 @@
 import re
 from datetime import datetime
+from html import escape
 
 
 def format_date_ru(date_str: str) -> str:
@@ -111,10 +112,6 @@ def should_show_release_date(release_date: str) -> bool:
     return bool(release_date and release_date != "Unknown Date")
 
 
-def escape_markdown_text(value: str) -> str:
-    return re.sub(r"([\\_*`\[])", r"\\\1", value or "")
-
-
 def build_caption(
     artist: str,
     track: str,
@@ -124,20 +121,17 @@ def build_caption(
     source: str,
     sender_display: str | None = None,
 ) -> str:
-    artist = escape_markdown_text(artist)
-    track = escape_markdown_text(track)
-    album = escape_markdown_text(album)
-    release_date = escape_markdown_text(release_date)
-    label = escape_markdown_text(label)
-    lines = [f"`{artist} — {track}`"]
+    artist = escape(artist or "", quote=False)
+    track = escape(track or "", quote=False)
+    lines = [f"<code>{artist} — {track}</code>"]
     if should_show_album(album):
-        lines.extend([f"***{album}***", ""])
+        lines.extend([f"<b>{escape(album, quote=False)}</b>", ""])
     if should_show_release_date(release_date):
-        lines.append(f"Release date: {release_date}")
+        lines.append(f"Release date: {escape(release_date, quote=False)}")
     if should_show_label(source, label):
-        lines.append(f"Label: {label}")
+        lines.append(f"Label: {escape(label, quote=False)}")
     if sender_display:
-        lines.extend(["", f"_from {escape_markdown_text(sender_display)}_"])
+        lines.extend(["", f"<i>from {escape(sender_display, quote=False)}</i>"])
     return "\n".join(lines)
 
 

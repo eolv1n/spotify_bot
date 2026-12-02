@@ -67,7 +67,7 @@ def build_inline_track_result(
         thumb_url=image_url,
         input_message_content=InputTextMessageContent(
             message_text=caption,
-            parse_mode="Markdown",
+            parse_mode="HTML",
         ),
         reply_markup=keyboard,
     )
@@ -361,14 +361,14 @@ async def process_music_message(message: types.Message):
                 chat_id=message.chat.id,
                 photo=image_url,
                 caption=caption,
-                parse_mode="Markdown",
+                parse_mode="HTML",
                 reply_markup=keyboard,
             )
         else:
             sent_message = await bot.send_message(
                 chat_id=message.chat.id,
                 text=caption,
-                parse_mode="Markdown",
+                parse_mode="HTML",
                 reply_markup=keyboard,
             )
 
